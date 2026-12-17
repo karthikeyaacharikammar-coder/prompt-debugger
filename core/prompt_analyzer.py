@@ -1,10 +1,7 @@
-"""
-core/prompt_analyzer.py
-Rule-based prompt quality analysis (no external ML dependency required).
 
-Produces a structured `AnalysisResult` covering clarity, specificity,
-context, structure, ambiguity, completeness, tone, and length, plus an
-overall 0-100 quality score, detected issues, and suggestions.
+"""
+PromptLab AI
+Rule-based Prompt Quality Analyzer
 """
 
 from __future__ import annotations
@@ -12,34 +9,65 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
+
 VAGUE_WORDS = {
-    "something", "stuff", "things", "good", "nice", "better", "asap",
-    "quickly", "somehow", "etc", "various", "some", "maybe", "kind of",
+    "something", "stuff", "things", "somehow", "etc",
+    "various", "maybe", "somewhat", "kind of",
 }
 
 INSTRUCTION_VERBS = {
-    "write", "create", "generate", "explain", "summarize", "translate",
-    "analyze", "list", "design", "build", "compare", "describe", "draft",
-    "review", "fix", "optimize", "improve", "convert", "outline", "plan",
+    "write", "create", "generate", "explain", "summarize",
+    "translate", "analyze", "list", "design", "build",
+    "compare", "describe", "draft", "review", "fix",
+    "optimize", "improve", "convert", "outline", "plan",
+    "teach", "calculate", "identify", "recommend",
 }
 
 OUTPUT_FORMAT_HINTS = {
-    "format", "json", "table", "bullet", "list", "markdown", "paragraph",
-    "word count", "words", "sentences", "code", "csv", "steps", "sections",
+    "format", "json", "table", "bullet", "list", "markdown",
+    "word count", "words", "sentences", "code", "csv",
+    "steps", "sections", "paragraph", "headings",
+    "numbered", "example",
 }
 
 CONSTRAINT_HINTS = {
-    "must", "should", "avoid", "do not", "don't", "only", "limit", "within",
-    "no more than", "at least", "exactly", "tone", "audience", "language",
+    "must", "should", "avoid", "do not", "don't", "only",
+    "limit", "within", "no more than", "at least",
+    "exactly", "tone", "audience", "language",
+    "under", "maximum", "minimum",
+}
+
+CONTEXT_HINTS = {
+    "audience", "background", "context", "purpose",
+    "goal", "objective", "beginner", "student",
+    "professional", "customer", "developer",
+    "for whom", "intended for", "target audience",
 }
 
 CATEGORY_KEYWORDS = {
-    "Coding": {"code", "function", "python", "javascript", "bug", "api", "sql", "algorithm", "script", "debug"},
-    "Writing": {"essay", "blog", "article", "story", "poem", "write", "paragraph", "letter"},
-    "Business": {"email", "report", "proposal", "meeting", "strategy", "marketing", "sales", "pitch"},
-    "Academic": {"research", "thesis", "study", "paper", "citation", "analysis", "literature"},
-    "Data": {"data", "dataset", "chart", "graph", "statistics", "csv", "analyze"},
-    "Creative": {"story", "poem", "creative", "fiction", "character", "plot", "art"},
+    "Coding": {
+        "code", "function", "python", "javascript", "bug",
+        "api", "sql", "algorithm", "script", "debug",
+    },
+    "Writing": {
+        "essay", "blog", "article", "story", "poem",
+        "write", "paragraph", "letter",
+    },
+    "Business": {
+        "email", "report", "proposal", "meeting",
+        "strategy", "marketing", "sales", "pitch",
+    },
+    "Academic": {
+        "research", "thesis", "study", "paper",
+        "citation", "literature", "assignment",
+    },
+    "Data": {
+        "data", "dataset", "chart", "graph",
+        "statistics", "csv", "analyze",
+    },
+    "Creative": {
+        "creative", "fiction", "character", "plot", "art",
+    },
     "General": set(),
 }
 
@@ -76,129 +104,292 @@ class AnalysisResult:
         }
 
 
+def _contains_phrase(text: str, phrase: str) -> bool:
+    pattern = r"(?<!\w)" + re.escape(phrase) + r"(?!\w)"
+    return bool(re.search(pattern, text, re.IGNORECASE))
+
+
 def _word_count(text: str) -> int:
-    return len(re.findall(r"\b\w+\b", text))
+    return len(re.findall(r"\b[\w']+\b", text))
 
 
-def _score_clarity(text: str, words: list[str]) -> tuple[float, list[str]]:
+def _score_clarity(text: str) -> tuple[float, list[str]]:
     issues = []
-    vague_hits = sum(1 for w in words if w in VAGUE_WORDS)
+    words = re.findall(r"\b[\w']+\b", text.lower())
+
+    vague_hits = [word for word in words if word in VAGUE_WORDS]
+    has_instruction = any(
+        _contains_phrase(text, verb) for verb in INSTRUCTION_VERBS
+    )
+
     score = 100.0
+
     if vague_hits:
-        score -= min(40, vague_hits * 10)
-        issues.append(f"Contains {vague_hits} vague term(s) (e.g. 'stuff', 'good', 'quickly').")
-    if len(text.strip()) < 10:
-        score -= 30
-        issues.append("Prompt is extremely short, leaving little for the model to work with.")
-    if not any(v in words for v in INSTRUCTION_VERBS):
-        score -= 20
-        issues.append("No clear instruction verb detected (e.g. 'write', 'explain', 'create').")
+        score -= min(40, len(vague_hits) * 10)
+        issues.append(
+            f"Contains {len(vague_hits)} vague word(s)."
+        )
+
+    if not has_instruction:
+        score -= 25
+        issues.append(
+            "No clear action or instruction was detected."
+        )
+
+    if len(words) < 3:
+        score -= 25
+        issues.append(
+            "Prompt is very short and lacks useful details."
+        )
+
     return max(0.0, score), issues
 
 
-def _score_specificity(text: str, words: list[str]) -> tuple[float, list[str]]:
+def _score_specificity(text: str) -> tuple[float, list[str]]:
     issues = []
-    score = 50.0
-    if any(h in text.lower() for h in OUTPUT_FORMAT_HINTS):
-        score += 25
+    score = 35.0
+
+    has_format = any(
+        _contains_phrase(text, hint)
+        for hint in OUTPUT_FORMAT_HINTS
+    )
+
+    has_numbers = bool(re.search(r"\d+", text))
+    has_examples = _contains_phrase(text, "example")
+
+    if has_format:
+        score += 30
     else:
-        issues.append("No output format specified (length, structure, or format).")
-    if re.search(r"\d", text):
+        issues.append(
+            "No specific output format or structure was requested."
+        )
+
+    if has_numbers:
         score += 15
-    if len(words) > 15:
+
+    if has_examples:
         score += 10
+
+    if _contains_phrase(text, "include"):
+        score += 10
+
     return min(100.0, score), issues
 
 
 def _score_context(text: str) -> tuple[float, list[str]]:
     issues = []
-    lower = text.lower()
-    score = 40.0
-    context_markers = ["for", "audience", "who", "purpose", "goal", "context", "because", "so that"]
-    hits = sum(1 for m in context_markers if m in lower)
-    score += min(60, hits * 15)
-    if hits == 0:
-        issues.append("No background context or purpose given (who it's for / why).")
+    score = 30.0
+
+    context_hits = sum(
+        1 for hint in CONTEXT_HINTS
+        if _contains_phrase(text, hint)
+    )
+
+    has_role = bool(
+        re.search(r"\bact as\b|\byou are\b|\brole\b", text, re.I)
+    )
+
+    has_audience = bool(
+        re.search(
+            r"\bfor a\b|\bfor an\b|\bfor the\b|\baudience\b",
+            text,
+            re.I,
+        )
+    )
+
+    if context_hits:
+        score += min(40, context_hits * 15)
+
+    if has_role:
+        score += 15
+
+    if has_audience:
+        score += 15
+
+    if score < 60:
+        issues.append(
+            "Add background information, a role, or the intended audience."
+        )
+
     return min(100.0, score), issues
 
 
 def _score_structure(text: str) -> tuple[float, list[str]]:
     issues = []
     score = 60.0
-    if any(marker in text for marker in ["\n-", "\n*", "1.", "2."]):
+
+    has_bullets = bool(
+        re.search(r"(?m)^\s*[-*•]\s+", text)
+    )
+
+    has_numbered_steps = bool(
+        re.search(r"(?m)^\s*\d+[.)]\s+", text)
+    )
+
+    has_headings = bool(
+        re.search(r"(?m)^\s*#{1,6}\s+", text)
+    )
+
+    if has_bullets or has_numbered_steps:
         score += 20
-    if len(text.split(".")) > 3:
+
+    if has_headings:
         score += 10
-    if len(text.strip()) > 0 and text.strip()[0].islower():
-        score -= 10
-        issues.append("Prompt doesn't start with a capital letter.")
+
+    if len(text.splitlines()) > 2:
+        score += 10
+
+    if text.strip() and text.strip()[0].islower():
+        score -= 5
+
+    if score < 70:
+        issues.append(
+            "Use headings, numbered steps, or bullet points "
+            "to organize complex instructions."
+        )
+
     return max(0.0, min(100.0, score)), issues
 
 
-def _score_ambiguity(text: str, words: list[str]) -> tuple[float, list[str]]:
-    """Higher = less ambiguous (clearer)."""
+def _score_ambiguity(text: str) -> tuple[float, list[str]]:
     issues = []
     score = 100.0
-    ambiguous_markers = ["it", "this", "that", "thing", "maybe", "possibly", "or something"]
-    hits = sum(words.count(m) for m in ambiguous_markers)
-    score -= min(50, hits * 12)
-    if "?" in text and len(text) < 40:
-        score -= 15
-        issues.append("Prompt reads as an open-ended question without enough constraints.")
-    if hits >= 2:
-        issues.append("Multiple ambiguous references (e.g. 'it', 'this') without clear antecedents.")
+
+    lower = text.lower()
+
+    ambiguous_phrases = [
+        "or something",
+        "whatever you think",
+        "in some way",
+        "make it better",
+        "do the needful",
+        "as appropriate",
+    ]
+
+    hits = sum(
+        1 for phrase in ambiguous_phrases
+        if phrase in lower
+    )
+
+    if hits:
+        score -= min(50, hits * 20)
+        issues.append(
+            "Some instructions are open-ended or ambiguous."
+        )
+
     return max(0.0, score), issues
 
 
 def _score_completeness(text: str) -> tuple[float, list[str]]:
     issues = []
-    lower = text.lower()
-    score = 30.0
-    if any(v in lower for v in INSTRUCTION_VERBS):
+    score = 25.0
+
+    has_instruction = any(
+        _contains_phrase(text, verb)
+        for verb in INSTRUCTION_VERBS
+    )
+
+    has_format = any(
+        _contains_phrase(text, hint)
+        for hint in OUTPUT_FORMAT_HINTS
+    )
+
+    has_constraint = any(
+        _contains_phrase(text, hint)
+        for hint in CONSTRAINT_HINTS
+    )
+
+    has_context = any(
+        _contains_phrase(text, hint)
+        for hint in CONTEXT_HINTS
+    )
+
+    if has_instruction:
         score += 25
-    if any(h in lower for h in OUTPUT_FORMAT_HINTS):
+
+    if has_format:
         score += 20
-    if any(h in lower for h in CONSTRAINT_HINTS):
-        score += 25
+
+    if has_constraint:
+        score += 15
     else:
-        issues.append("No explicit constraints given (tone, audience, length, or things to avoid).")
+        issues.append(
+            "Add constraints such as tone, length, or language."
+        )
+
+    if has_context:
+        score += 15
+
     return min(100.0, score), issues
 
 
 def _detect_tone(text: str) -> str:
     lower = text.lower()
-    if any(w in lower for w in ["please", "kindly", "would you"]):
+
+    if any(word in lower for word in ["please", "kindly"]):
         return "Polite"
-    if any(w in lower for w in ["urgent", "asap", "immediately", "now"]):
+
+    if any(
+        word in lower
+        for word in ["urgent", "asap", "immediately"]
+    ):
         return "Urgent"
-    if text.isupper():
-        return "Assertive"
-    if any(w in lower for w in ["formal", "professional", "official"]):
+
+    if any(
+        word in lower
+        for word in ["formal", "professional", "official"]
+    ):
         return "Formal"
+
     return "Neutral"
 
 
 def _detect_category(text: str) -> str:
     lower = text.lower()
-    best_cat, best_hits = "General", 0
-    for cat, keywords in CATEGORY_KEYWORDS.items():
-        hits = sum(1 for k in keywords if k in lower)
+
+    best_category = "General"
+    best_hits = 0
+
+    for category, keywords in CATEGORY_KEYWORDS.items():
+        hits = sum(
+            1 for keyword in keywords
+            if _contains_phrase(lower, keyword)
+        )
+
         if hits > best_hits:
-            best_cat, best_hits = cat, hits
-    return best_cat
+            best_category = category
+            best_hits = hits
+
+    return best_category
 
 
 def analyze_prompt(text: str) -> AnalysisResult:
-    """Run the full rule-based analysis pipeline on a prompt string."""
-    text = text or ""
-    words = [w.lower() for w in re.findall(r"\b[\w']+\b", text)]
+    """Analyze a prompt and return quality scores and suggestions."""
 
-    clarity, clarity_issues = _score_clarity(text, words)
-    specificity, spec_issues = _score_specificity(text, words)
-    context, ctx_issues = _score_context(text)
-    structure, struct_issues = _score_structure(text)
-    ambiguity, amb_issues = _score_ambiguity(text, words)
-    completeness, comp_issues = _score_completeness(text)
+    text = (text or "").strip()
+
+    if not text:
+        return AnalysisResult(
+            overall_score=0.0,
+            clarity=0.0,
+            specificity=0.0,
+            context=0.0,
+            structure=0.0,
+            ambiguity=0.0,
+            completeness=0.0,
+            tone="Unknown",
+            length_words=0,
+            category="General",
+            issues=["Prompt cannot be empty."],
+            suggestions=["Enter a prompt before clicking Analyze."],
+        )
+
+    clarity, clarity_issues = _score_clarity(text)
+    specificity, spec_issues = _score_specificity(text)
+    context, context_issues = _score_context(text)
+    structure, structure_issues = _score_structure(text)
+    ambiguity, ambiguity_issues = _score_ambiguity(text)
+    completeness, completeness_issues = _score_completeness(text)
 
     overall = round(
         clarity * 0.20
@@ -210,23 +401,52 @@ def analyze_prompt(text: str) -> AnalysisResult:
         1,
     )
 
-    issues = clarity_issues + spec_issues + ctx_issues + struct_issues + amb_issues + comp_issues
+    issues = (
+        clarity_issues
+        + spec_issues
+        + context_issues
+        + structure_issues
+        + ambiguity_issues
+        + completeness_issues
+    )
 
     suggestions = []
+
     if clarity < 70:
-        suggestions.append("Use a clear instruction verb and avoid vague words like 'stuff' or 'good'.")
+        suggestions.append(
+            "Start with a clear action verb and use precise language."
+        )
+
     if specificity < 70:
-        suggestions.append("Specify the desired output format, length, or structure explicitly.")
+        suggestions.append(
+            "Specify the required output format, length, and details."
+        )
+
     if context < 70:
-        suggestions.append("Add context: who is this for, and what's the end goal?")
+        suggestions.append(
+            "Add the AI's role, background, and intended audience."
+        )
+
     if structure < 70:
-        suggestions.append("Break multi-part requests into numbered steps or bullet points.")
+        suggestions.append(
+            "Organize complex instructions using headings or numbered steps."
+        )
+
     if ambiguity < 70:
-        suggestions.append("Replace ambiguous references ('it', 'this') with concrete nouns.")
+        suggestions.append(
+            "Replace unclear instructions with specific requirements."
+        )
+
     if completeness < 70:
-        suggestions.append("Add constraints such as tone, audience, or things to avoid.")
+        suggestions.append(
+            "Add constraints such as tone, language, and things to avoid."
+        )
+
     if not suggestions:
-        suggestions.append("This prompt is solid — consider adding an example to push it further.")
+        suggestions.append(
+            "Your prompt is well structured. Consider adding a "
+            "sample input and expected output for greater precision."
+        )
 
     return AnalysisResult(
         overall_score=overall,
