@@ -197,6 +197,7 @@ def load_login_css() -> None:
         }
         """
     )
+    load_workspace_css()
 
 
 def load_sidebar_css() -> None:
@@ -361,6 +362,332 @@ def load_responsive_css() -> None:
     )
 
 
+def load_workspace_css() -> None:
+    """Apply the shared prompt-workbench visual system across every page."""
+    _inject(
+        """
+        @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+
+        :root {
+            --pd-ink: #1b2b25;
+            --pd-muted: #65756d;
+            --pd-line: #dce6df;
+            --pd-paper: #ffffff;
+            --pd-canvas: #f3f7f3;
+            --pd-green: #176b52;
+            --pd-green-dark: #10513f;
+            --pd-coral: #de654d;
+            --pd-lime: #d7ed74;
+        }
+
+        html, body, [class*="css"] {
+            font-family: 'DM Sans', sans-serif;
+            color: var(--pd-ink);
+            letter-spacing: 0;
+        }
+        [data-testid="stAppViewContainer"] {
+            background-color: var(--pd-canvas);
+            background-image:
+                linear-gradient(rgba(23, 107, 82, 0.035) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(23, 107, 82, 0.035) 1px, transparent 1px);
+            background-size: 32px 32px;
+        }
+        [data-testid="stMain"] { background: transparent; }
+        .block-container {
+            max-width: 1480px;
+            padding-top: 2rem;
+            padding-bottom: 3rem;
+        }
+        h1, h2, h3, h4 {
+            color: var(--pd-ink);
+            font-family: 'DM Sans', sans-serif;
+            font-weight: 700;
+            letter-spacing: 0;
+        }
+        h1 { font-size: 2rem; }
+        h2 { font-size: 1.55rem; }
+        h3 { font-size: 1.2rem; }
+        [data-testid="stCaptionContainer"] { color: var(--pd-muted); }
+        #MainMenu, footer { visibility: hidden; }
+        header[data-testid="stHeader"] { background: transparent; }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #b7c9bd; border-radius: 4px; }
+
+        .stButton > button,
+        .stDownloadButton > button,
+        [data-testid="stFormSubmitButton"] > button {
+            min-height: 2.55rem;
+            border: 1px solid #d3dfd7;
+            border-radius: 6px;
+            background: var(--pd-paper);
+            color: var(--pd-ink);
+            font-weight: 650;
+            box-shadow: none;
+            transition: background 160ms ease, border-color 160ms ease, transform 160ms ease;
+        }
+        .stButton > button:hover,
+        .stDownloadButton > button:hover,
+        [data-testid="stFormSubmitButton"] > button:hover {
+            border-color: #9eb9a8;
+            background: #f7faf7;
+            color: var(--pd-green-dark);
+            transform: translateY(-1px);
+        }
+        .stButton > button[kind="primary"],
+        [data-testid="stFormSubmitButton"] > button[kind="primary"] {
+            border-color: var(--pd-green);
+            background: var(--pd-green);
+            color: #fff;
+        }
+        .stButton > button[kind="primary"]:hover,
+        [data-testid="stFormSubmitButton"] > button[kind="primary"]:hover {
+            border-color: var(--pd-green-dark);
+            background: var(--pd-green-dark);
+            color: #fff;
+        }
+
+        .stTextInput > div > div > input,
+        .stTextArea textarea,
+        .stSelectbox > div > div,
+        .stMultiSelect > div > div {
+            border: 1px solid #d3dfd7 !important;
+            border-radius: 5px !important;
+            background: #fff !important;
+            color: var(--pd-ink) !important;
+            box-shadow: none !important;
+        }
+        .stTextInput > div > div > input:focus,
+        .stTextArea textarea:focus {
+            border-color: var(--pd-green) !important;
+            box-shadow: 0 0 0 3px rgba(23, 107, 82, 0.12) !important;
+        }
+        [data-testid="stMetric"] {
+            padding: 0.8rem 0;
+            border-bottom: 1px solid var(--pd-line);
+        }
+        [data-testid="stMetricLabel"] { color: var(--pd-muted); }
+        [data-testid="stMetricValue"] {
+            color: var(--pd-ink);
+            font-family: 'IBM Plex Mono', monospace;
+        }
+        [data-testid="stDataFrame"], [data-testid="stTable"] {
+            border: 1px solid var(--pd-line);
+            border-radius: 6px;
+            overflow: hidden;
+        }
+        [data-testid="stChatMessage"] {
+            border: 1px solid var(--pd-line);
+            border-radius: 6px;
+            background: #fff;
+        }
+
+        .pd-card {
+            border: 1px solid var(--pd-line);
+            border-radius: 6px;
+            background: var(--pd-paper);
+            padding: 1.2rem 1.35rem;
+            box-shadow: 0 2px 8px rgba(27, 43, 37, 0.035);
+            backdrop-filter: none;
+            -webkit-backdrop-filter: none;
+            transition: border-color 160ms ease, box-shadow 160ms ease;
+        }
+        .pd-card:hover {
+            border-color: #c4d5ca;
+            box-shadow: 0 4px 14px rgba(27, 43, 37, 0.07);
+            transform: none;
+        }
+        .pd-card h3, .pd-card h4 { margin-top: 0; }
+        .pd-badge {
+            display: inline-block;
+            border: 1px solid #d5e7ae;
+            border-radius: 3px;
+            padding: 0.18rem 0.5rem;
+            background: #f1f7dd;
+            color: #47601d;
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.72rem;
+            font-weight: 500;
+        }
+
+        .pd-stat-tile {
+            min-height: 112px;
+            border: 1px solid var(--pd-line);
+            border-top: 3px solid var(--pd-lime);
+            border-radius: 6px;
+            padding: 1rem 1.15rem;
+            background: #fff;
+            text-align: left;
+        }
+        .pd-stat-tile .pd-stat-label {
+            color: var(--pd-muted);
+            font-size: 0.78rem;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+        .pd-stat-tile .pd-stat-value {
+            color: var(--pd-green);
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 1.85rem;
+            font-weight: 600;
+        }
+        .pd-activity-item {
+            margin-bottom: 0.5rem;
+            border-left: 3px solid var(--pd-coral);
+            border-radius: 0 4px 4px 0;
+            padding: 0.55rem 0.75rem;
+            background: rgba(255, 255, 255, 0.82);
+            font-size: 0.88rem;
+        }
+
+        section[data-testid="stSidebar"] {
+            border-right: 1px solid #d5e1d8;
+            background: #e8f0e9;
+        }
+        section[data-testid="stSidebar"] * { color: var(--pd-ink) !important; }
+        section[data-testid="stSidebar"] .pd-sidebar-brand {
+            display: flex;
+            align-items: center;
+            gap: 0.65rem;
+            margin-bottom: 0.85rem;
+            border-bottom: 1px solid #d2dfd5;
+            padding: 0.55rem 0.2rem 1rem;
+        }
+        section[data-testid="stSidebar"] .pd-sidebar-brand .pd-logo {
+            display: grid;
+            width: 2.2rem;
+            height: 2.2rem;
+            place-items: center;
+            border-radius: 5px;
+            background: var(--pd-coral);
+            color: #fff !important;
+            font-size: 1.15rem;
+            filter: none;
+        }
+        section[data-testid="stSidebar"] .pd-sidebar-brand .pd-brand-text {
+            color: var(--pd-green-dark) !important;
+            font-family: 'DM Sans', sans-serif;
+            font-size: 1rem;
+            font-weight: 700;
+        }
+        section[data-testid="stSidebar"] .pd-user-chip {
+            margin-bottom: 1rem;
+            border: 1px solid #d2dfd5;
+            border-radius: 5px;
+            padding: 0.55rem 0.7rem;
+            background: rgba(255, 255, 255, 0.72);
+            font-size: 0.84rem;
+        }
+        section[data-testid="stSidebar"] div[role="radiogroup"] { gap: 0.2rem; }
+        section[data-testid="stSidebar"] div[role="radiogroup"] label {
+            border: 1px solid transparent;
+            border-radius: 5px;
+            padding: 0.48rem 0.65rem !important;
+            transition: background 140ms ease, border-color 140ms ease;
+        }
+        section[data-testid="stSidebar"] div[role="radiogroup"] label:hover {
+            border-color: #c5d6ca;
+            background: rgba(255, 255, 255, 0.65);
+            transform: none;
+        }
+        section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input:checked) {
+            border-color: #b5cfc0;
+            background: #fff;
+            box-shadow: inset 3px 0 0 var(--pd-green);
+        }
+        section[data-testid="stSidebar"] hr { border-color: #d2dfd5; }
+        button[data-testid="stSidebarCollapseButton"],
+        [data-testid="collapsedControl"] {
+            border: 1px solid #d3dfd7 !important;
+            border-radius: 5px !important;
+            background: #fff !important;
+            box-shadow: none !important;
+        }
+
+        .pd-login-bg {
+            background-color: #e8f0e9 !important;
+            background-image:
+                linear-gradient(rgba(23, 107, 82, 0.055) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(23, 107, 82, 0.055) 1px, transparent 1px) !important;
+            background-size: 32px 32px !important;
+            animation: none !important;
+        }
+        .pd-particle { display: none !important; }
+        .pd-hero { padding: 2rem 1rem; color: var(--pd-ink); }
+        .pd-hero h1 {
+            max-width: 650px;
+            color: var(--pd-green-dark);
+            font-size: 2.75rem;
+            line-height: 1.08;
+        }
+        .pd-hero p { max-width: 440px; color: #53665c; line-height: 1.65; }
+        .pd-hero .pd-glow-icon {
+            display: inline-grid;
+            width: 3.5rem;
+            height: 3.5rem;
+            place-items: center;
+            border-radius: 7px;
+            background: var(--pd-coral);
+            color: #fff;
+            filter: none;
+            animation: none;
+        }
+        .pd-auth-card {
+            border: 1px solid #d5e1d8;
+            border-radius: 7px;
+            padding: 2rem;
+            background: #fff;
+            box-shadow: 0 12px 36px rgba(27, 43, 37, 0.08);
+            animation: none;
+            backdrop-filter: none;
+            -webkit-backdrop-filter: none;
+        }
+        .pd-auth-card h2 { color: var(--pd-ink); }
+        .pd-auth-card .pd-subtitle,
+        .pd-auth-toggle-row { color: var(--pd-muted); }
+        .pd-auth-card .stTextInput > div > div > input {
+            border-color: #d3dfd7 !important;
+            background: #fff !important;
+            color: var(--pd-ink) !important;
+        }
+        .pd-auth-card .stTextInput label,
+        .pd-auth-card .stCheckbox label { color: var(--pd-ink) !important; }
+
+        .pd-fade-in { animation: pd-fade-in 320ms ease both; }
+        .pd-slide-up { animation: pd-slide-up 360ms ease both; }
+        @keyframes pd-fade-in {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        @keyframes pd-slide-up {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @media (max-width: 800px) {
+            .block-container { padding: 1.2rem 1rem 2rem; }
+            .pd-hero { padding: 0.5rem 0; }
+            .pd-hero h1 { font-size: 2rem; }
+            .pd-auth-card { padding: 1.35rem; }
+            section.main [data-testid="stHorizontalBlock"] {
+                flex-wrap: wrap;
+                gap: 0.75rem;
+            }
+            section.main [data-testid="stHorizontalBlock"] > [data-testid="column"] {
+                min-width: min(100%, 16rem) !important;
+            }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                scroll-behavior: auto !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+        """
+    )
+
+
 def load_all_css() -> None:
     """Convenience: load every CSS section in the correct order."""
     load_global_css()
@@ -368,6 +695,7 @@ def load_all_css() -> None:
     load_responsive_css()
     load_dashboard_css()
     load_sidebar_css()
+    load_workspace_css()
 
 
 def render_login_background() -> None:

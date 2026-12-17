@@ -72,7 +72,8 @@ class GeminiClient:
     def generate(self, prompt: str) -> GeminiResponse:
         """Generate a response from Gemini."""
 
-        if not self.is_ready:
+        client = self.client
+        if not self.is_ready or client is None:
             return GeminiResponse(
                 ok=False,
                 error=self.init_error
@@ -85,7 +86,7 @@ class GeminiClient:
             )
 
         try:
-            response = self.client.models.generate_content(
+            response = client.models.generate_content(
                 model=MODEL_NAME,
                 contents=prompt,
                 config=types.GenerateContentConfig(
